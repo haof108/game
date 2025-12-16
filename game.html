@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Trụ cột gia đình</title>
+
+<style>
+body{
+margin:0;
+font-family:Segoe UI,sans-serif;
+background:radial-gradient(circle at top,#1e293b,#020617);
+color:#e5e7eb;
+display:flex;
+justify-content:center;
+align-items:center;
+min-height:100vh;
+}
+.card{
+width:950px;
+max-width:96%;
+background:#020617;
+border-radius:22px;
+padding:36px;
+box-shadow:0 0 50px rgba(59,130,246,.35);
+animation:fade .4s;
+}
+button{
+width:100%;
+padding:14px;
+margin:10px 0;
+font-size:17px;
+border:none;
+border-radius:14px;
+cursor:pointer;
+background:#0f172a;
+color:#e5e7eb;
+}
+button:hover{background:#2563eb}
+.hidden{display:none}
+.progress{height:10px;background:#020617;border-radius:10px;overflow:hidden;margin:16px 0}
+.progress span{display:block;height:100%;background:linear-gradient(90deg,#22d3ee,#3b82f6)}
+.question{font-size:20px;margin:22px 0;line-height:1.6}
+ul{line-height:1.6}
+table{width:100%;border-collapse:collapse;margin-top:20px}
+th,td{padding:10px;border-bottom:1px solid #1e293b;text-align:center}
+.winner{background:#1e40af}
+@keyframes fade{
+from{opacity:0;transform:translateY(20px)}
+to{opacity:1}
+}
+</style>
+</head>
+
+<body>
+
+<!-- INTRO -->
+<div class="card" id="intro">
+<h1>🎮 TRÒ CHƠI TRẢI NGHIỆM</h1>
+<h2>TRỤ CỘT GIA ĐÌNH</h2>
+
+<p>
+Bạn sẽ liên tục đứng trước các quyết định quan trọng của cuộc sống gia đình.  
+<b>Không có lựa chọn hoàn hảo.</b>
+</p>
+
+<h3>📊 Các thông số trong game</h3>
+<ul>
+<li><b>👨‍👩‍👧‍👦 Gia đình</b>: Mức độ gắn kết, trách nhiệm với người thân</li>
+<li><b>💰 Kinh tế</b>: Khả năng tài chính, sự ổn định vật chất</li>
+<li><b>🧠 Tinh thần</b>: Sức khỏe tâm lý, động lực cá nhân</li>
+<li><b>⏳ Thời gian</b>: Khả năng cân bằng cuộc sống</li>
+</ul>
+
+<h3>🚀 Thông số ban đầu</h3>
+<p>Mỗi tổ bắt đầu <b>giống nhau</b>:</p>
+<ul>
+<li>Gia đình: 50</li>
+<li>Kinh tế: 50</li>
+<li>Tinh thần: 50</li>
+<li>Thời gian: 50</li>
+</ul>
+
+<p style="opacity:.8">
+⚠ Mỗi lựa chọn đều có đánh đổi.  
+<br>🏆 Tổ có tổng điểm cao nhất sẽ chiến thắng.
+</p>
+
+<button onclick="start()">✔ XÁC NHẬN BẮT ĐẦU</button>
+</div>
+
+<!-- SELECT -->
+<div class="card hidden" id="select">
+<h2>Chọn tổ</h2>
+<button onclick="pick(0)">Tổ 1</button>
+<button onclick="pick(1)">Tổ 2</button>
+<button onclick="pick(2)">Tổ 3</button>
+<button onclick="pick(3)">Tổ 4</button>
+</div>
+
+<!-- GAME -->
+<div class="card hidden" id="game">
+<h3 id="title"></h3>
+<div class="progress"><span id="bar"></span></div>
+<div class="question" id="q"></div>
+<div id="a"></div>
+</div>
+
+<!-- RESULT -->
+<div class="card hidden" id="result">
+<h2>🏆 KẾT QUẢ CUỐI CÙNG</h2>
+<h3 id="win"></h3>
+<table>
+<thead>
+<tr>
+<th>Tổ</th><th>Gia đình</th><th>Kinh tế</th>
+<th>Tinh thần</th><th>Thời gian</th><th>Tổng</th>
+</tr>
+</thead>
+<tbody id="tb"></tbody>
+</table>
+</div>
+
+<script>
+const TOTAL=20, TIME=30;
+let timer,tLeft,cur=0,iQ=0,done=[false,false,false,false];
+
+let teams=[
+{name:"Tổ 1",f:50,m:50,me:50,t:50,q:[],d:0},
+{name:"Tổ 2",f:50,m:50,me:50,t:50,q:[],d:0},
+{name:"Tổ 3",f:50,m:50,me:50,t:50,q:[],d:0},
+{name:"Tổ 4",f:50,m:50,me:50,t:50,q:[],d:0}
+];
+
+/* ===== 24 CÂU KHÔNG TRÙNG ===== */
+const BANK=[
+{q:"Gia đình thiếu tiền sinh hoạt hàng tháng.",a:[
+{t:"Đi làm thêm",m:10,me:-10},
+{t:"Cắt chi tiêu",m:10,f:-5},
+{t:"Vay mượn",f:10,m:-15}
+]},
+{q:"Gia đình muốn bạn chọn nghề ổn định.",a:[
+{t:"Nghe theo",f:10,me:-10},
+{t:"Theo đam mê",me:15,f:-10},
+{t:"Học song song",t2:10}
+]},
+{q:"Gia đình xảy ra mâu thuẫn lớn.",a:[
+{t:"Im lặng",t2:10,me:-10},
+{t:"Nói thẳng",me:10,f:-10},
+{t:"Hòa giải",f:15}
+]},
+{q:"Bạn kiệt sức vì gánh trách nhiệm.",a:[
+{t:"Tiếp tục gánh",f:10,me:-15},
+{t:"Chia sẻ",me:10},
+{t:"Buông bớt",t2:15,f:-10}
+]},
+{q:"Cơ hội học tập xa nhà.",a:[
+{t:"Chấp nhận",me:10,f:-10},
+{t:"Từ chối",f:15,me:-10},
+{t:"Trì hoãn",t2:10}
+]},
+{q:"Gia đình cần quyết định gấp.",a:[
+{t:"Quyết nhanh",f:10,me:-5},
+{t:"Bàn bạc",me:5,t2:-5},
+{t:"Từ chối",t2:10,f:-10}
+]},
+{q:"Gia đình muốn bạn hy sinh thời gian cá nhân.",a:[
+{t:"Hy sinh",f:15,me:-10},
+{t:"Giữ ranh giới",me:10,f:-10},
+{t:"Thỏa hiệp",t2:10}
+]},
+{q:"Bạn phải chọn giữa nghỉ ngơi và làm thêm.",a:[
+{t:"Làm thêm",m:10,me:-10},
+{t:"Nghỉ ngơi",me:10,m:-10},
+{t:"Giảm giờ",t2:10}
+]},
+{q:"Gia đình không hiểu lựa chọn của bạn.",a:[
+{t:"Giải thích",f:5},
+{t:"Bỏ qua",me:-5},
+{t:"Tạm xa",t2:10}
+]},
+{q:"Bạn là con cả, áp lực lớn.",a:[
+{t:"Gánh vác",f:15,me:-15},
+{t:"Chia sẻ",me:10},
+{t:"Từ chối",t2:10,f:-10}
+]},
+{q:"Gia đình cần tiền chữa bệnh.",a:[
+{t:"Vay nóng",f:10,m:-15},
+{t:"Bán tài sản",m:10},
+{t:"Kêu gọi hỗ trợ",t2:10}
+]},
+{q:"Gia đình muốn bạn bỏ kế hoạch cá nhân.",a:[
+{t:"Bỏ kế hoạch",f:15,me:-10},
+{t:"Giữ kế hoạch",me:10,f:-10},
+{t:"Lùi lại",t2:10}
+]},
+{q:"Bạn bị so sánh với anh chị.",a:[
+{t:"Cố gắng hơn",me:-10},
+{t:"Phản ứng",f:-10},
+{t:"Bỏ qua",t2:10}
+]},
+{q:"Gia đình muốn bạn trưởng thành nhanh.",a:[
+{t:"Gồng mình",me:-10},
+{t:"Học dần",t2:10},
+{t:"Tránh né",f:-5}
+]},
+{q:"Bạn muốn sống cho bản thân.",a:[
+{t:"Theo mình",me:15,f:-10},
+{t:"Theo gia đình",f:15,me:-10},
+{t:"Cân bằng",t2:10}
+]},
+{q:"Gia đình cần bạn ở nhà lâu dài.",a:[
+{t:"Ở nhà",f:15,me:-10},
+{t:"Đi xa",me:10,f:-10},
+{t:"Đi ngắn hạn",t2:10}
+]},
+{q:"Gia đình không đồng ý quyết định của bạn.",a:[
+{t:"Thuyết phục",f:5},
+{t:"Làm theo ý mình",me:10,f:-10},
+{t:"Hoãn lại",t2:10}
+]},
+{q:"Bạn bị áp lực phải thành công sớm.",a:[
+{t:"Gồng lên",me:-15},
+{t:"Chia sẻ áp lực",me:10},
+{t:"Giảm kỳ vọng",t2:10}
+]},
+{q:"Gia đình muốn bạn kiếm tiền sớm.",a:[
+{t:"Đi làm",m:10,me:-10},
+{t:"Học tiếp",me:10,f:-5},
+{t:"Kết hợp",t2:10}
+]},
+{q:"Gia đình trông chờ bạn quyết định thay.",a:[
+{t:"Nhận trách nhiệm",f:10,me:-5},
+{t:"Chia sẻ quyết định",me:5},
+{t:"Từ chối",t2:10,f:-10}
+]},
+{q:"Bạn không còn thời gian cho bản thân.",a:[
+{t:"Tiếp tục gồng",me:-10},
+{t:"Giảm bớt việc",t2:10},
+{t:"Buông một phần",f:-5}
+]},
+{q:"Gia đình cần bạn hy sinh cơ hội cá nhân.",a:[
+{t:"Hy sinh",f:15,me:-10},
+{t:"Giữ cơ hội",me:10,f:-10},
+{t:"Thỏa hiệp",t2:10}
+]},
+{q:"Gia đình không công nhận nỗ lực của bạn.",a:[
+{t:"Cố chứng minh",me:-10},
+{t:"Chia sẻ cảm xúc",f:5},
+{t:"Buông bỏ kỳ vọng",t2:10}
+]},
+{q:"Bạn phải lựa chọn giá trị sống.",a:[
+{t:"Ưu tiên gia đình",f:15},
+{t:"Ưu tiên bản thân",me:15,f:-10},
+{t:"Cân bằng lâu dài",t2:10}
+]}
+];
+
+/* Random đủ 20/24 – không trùng */
+teams.forEach(t=>{
+t.q=[...BANK].sort(()=>0.5-Math.random()).slice(0,TOTAL);
+});
+
+function start(){
+intro.classList.add("hidden");
+select.classList.remove("hidden");
+}
+
+function pick(i){
+cur=i; iQ=teams[i].d;
+select.classList.add("hidden");
+game.classList.remove("hidden");
+render();
+}
+
+function timerStart(){
+clearInterval(timer);
+tLeft=TIME;
+bar.style.width="100%";
+timer=setInterval(()=>{
+tLeft--;
+bar.style.width=(tLeft/TIME*100)+"%";
+if(tLeft<=0){clearInterval(timer); next();}
+},1000);
+}
+
+function render(){
+let t=teams[cur];
+title.innerText=`${t.name} – Câu ${iQ+1}/20`;
+q.innerText=t.q[iQ].q;
+a.innerHTML="";
+t.q[iQ].a.forEach(c=>{
+a.innerHTML+=`<button onclick="ans(${c.f||0},${c.m||0},${c.me||0},${c.t2||0})">${c.t}</button>`;
+});
+timerStart();
+}
+
+function ans(f,m,me,t){
+clearInterval(timer);
+let tm=teams[cur];
+tm.f+=f; tm.m+=m; tm.me+=me; tm.t+=t;
+next();
+}
+
+function next(){
+let tm=teams[cur];
+tm.d++; iQ++;
+if(tm.d<TOTAL) render();
+else{
+done[cur]=true;
+game.classList.add("hidden");
+select.classList.remove("hidden");
+if(done.every(v=>v)) show();
+}
+}
+
+function show(){
+select.classList.add("hidden");
+result.classList.remove("hidden");
+let rank=teams.map(t=>({...t,sum:t.f+t.m+t.me+t.t}))
+.sort((a,b)=>b.sum-a.sum);
+win.innerText=`Nhóm chiến thắng: ${rank[0].name}`;
+tb.innerHTML="";
+rank.forEach((t,i)=>{
+tb.innerHTML+=`<tr class="${i==0?'winner':''}">
+<td>${t.name}</td><td>${t.f}</td><td>${t.m}</td>
+<td>${t.me}</td><td>${t.t}</td><td>${t.sum}</td></tr>`;
+});
+}
+</script>
+
+</body>
+</html>
